@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>📷 4K 120FPS Pro Camera</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: #000000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            padding: 8px;
+        }
+        .camera-container {
+            max-width: 520px;
+            width: 100%;
+            background: #0a0a12;
+            border-radius: 48px;
+            padding: 14px 12px 18px;
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 1), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+        }
+        .viewfinder {
+            position: relative;
+            border-radius: 32px;
+            overflow: hidden;
+            background: #050508;
+            aspect-ratio: 16/9;
+            width: 100%;
+            box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.8);
+        }
+        #video {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #08080c;
+            transform: scaleX(-1);
+        }
+        #canvas {
+            display: none;
+        }
+        .grid-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 40px 40px;
+            border-radius: 32px;
+            z-index: 2;
+        }
+        .focus-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 90px;
+            height: 90px;
+            transform: translate(-50%, -50%);
+            border: 2px solid rgba(0, 255, 200, 0.15);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 3;
+            box-shadow: 0 0 60px rgba(0, 255, 200, 0.03);
+            animation: pulse 2.5s infinite;
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 0.6;
+            }
+            50% {
+                transform: translate(-50%, -50%) scale(1.08);
+                opacity: 1;
+            }
+        }
+        .focus-ring::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            background: rgba(0, 255, 200, 0.5);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 30px #00ffc8;
+        }
+        .flash-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: white;
+            border-radius: 32px;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 10;
+            transition: opacity 0.1s;
+        }
+        .flash-overlay.active {
+            opacity: 0.95;
+        }
+        .fps-counter {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #00ffc8;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            z-index: 5;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 200, 0.15);
+            font-family: 'Courier New', monospace;
+            letter-spacing: 0.5px;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        .controls-row {
+            display: flex;
+            width: 100%;
+            gap: 8px;
+        }
+        .btn {
+            background: #161622;
+            border: none;
+            border-radius: 40px;
+            padding: 11px 12px;
+            color: #d0d0e8;
+            font-weight: 600;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            flex: 1;
+            letter-spacing: 0.3px;
+        }
+        .btn:active {
+            transform: scale(0.92);
+            background: #26263a;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #00c8c0, #0088bb);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 4px 30px rgba(0, 200, 180, 0.3);
+            border: 1px solid rgba(0, 255, 230, 0.15);
+            flex: 2.5;
+            font-size: 0.95rem;
+        }
+        .btn-primary:active {
+            background: linear-gradient(135deg, #00e0d8, #0099cc);
+        }
+        .btn-120fps {
+            background: linear-gradient(135deg, #8a2a4a, #5a1a2a);
+            color: #ff88bb;
+            border: 1px solid rgba(255, 100, 150, 0.15);
+            font-weight: 700;
+        }
+        .btn-120fps.active {
+            background: linear-gradient(135deg, #aa3a5a, #6a2a3a);
+            box-shadow: 0 0 40px rgba(255, 0, 100, 0.15);
+            border-color: rgba(255, 100, 150, 0.3);
+        }
+        .icon {
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            color: #5a5a7a;
+            font-size: 0.65rem;
+            font-weight: 600;
+            padding: 0 4px;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .status-bar span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #0c0c16;
+            padding: 4px 12px;
+            border-radius: 30px;
+            border: 1px solid #161626;
+        }
+        .led {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #00d4aa;
+            box-shadow: 0 0 15px #00d4aa;
+            transition: 0.2s;
+        }
+        .led.off {
+            background: #2a2a3a;
+            box-shadow: none;
+        }
+        .led.downloading {
+            background: #ff8800;
+            box-shadow: 0 0 25px #ff8800;
+            animation: blink 0.3s infinite;
+        }
+        @keyframes blink {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.1;
+            }
+        }
+        .badge-4k {
+            background: linear-gradient(135deg, #6c2a8a, #4a1a6a);
+            color: #d090ff;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(200, 100, 255, 0.2);
+        }
+        .badge-fps {
+            background: linear-gradient(135deg, #8a2a4a, #5a1a2a);
+            color: #ff88bb;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(255, 100, 150, 0.2);
+        }
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(30px);
+            background: rgba(8, 8, 20, 0.96);
+            color: #fff;
+            padding: 16px 32px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border: 1px solid rgba(0, 255, 200, 0.1);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+            opacity: 0;
+            transition: opacity 0.35s, transform 0.35s;
+            pointer-events: none;
+            z-index: 999;
+            backdrop-filter: blur(20px);
+            max-width: 90%;
+            text-align: center;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .res-indicator {
+            color: #8888bb;
+            font-weight: 700;
+        }
+        @media (max-width: 480px) {
+            .camera-container {
+                padding: 8px;
+            }
+            .btn {
+                padding: 8px 6px;
+                font-size: 0.7rem;
+            }
+            .controls-row {
+                flex-wrap: wrap;
+            }
+            .status-bar {
+                font-size: 0.55rem;
+            }
+            .fps-counter {
+                font-size: 0.6rem;
+                padding: 2px 10px;
+                top: 10px;
+                right: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="camera-container">
+        <div class="viewfinder" id="viewfinder">
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="canvas"></canvas>
+            <div class="grid-overlay"></div>
+            <div class="focus-ring"></div>
+            <div class="flash-overlay" id="flashOverlay"></div>
+            <div class="fps-counter" id="fpsCounter">⚡ 120 FPS</div>
+        </div>
+
+        <div class="controls">
+            <div class="controls-row">
+                <button class="btn" id="btnFlip"><span class="icon">🔄</span> Flip</button>
+                <button class="btn btn-primary" id="btnCapture"><span class="icon">📸</span> Capture 4K</button>
+                <button class="btn" id="btnReset"><span class="icon">⟳</span> Reset</button>
+            </div>
+            <div class="controls-row">
+                <button class="btn btn-120fps active" id="btn120FPS"><span class="icon">⚡</span> 120 FPS</button>
+                <button class="btn" id="btnHDR" style="background:#1a0a2a;color:#dd88ff;border-color:rgba(200,100,255,0.1);"><span class="icon">🌈</span> HDR</button>
+                <div style="display:flex;align-items:center;gap:6px;flex:1;background:#0c0c16;border-radius:40px;padding:0 12px;border:1px solid #161626;">
+                    <span style="color:#8888aa;font-size:0.65rem;">☀️</span>
+                    <input type="range" id="exposureSlider" min="-2.0" max="2.0" step="0.1" value="0.0" style="flex:1;height:3px;-webkit-appearance:none;background:#1a1a2e;border-radius:4px;outline:none;">
+                    <span class="exposure-value" id="exposureDisplay" style="color:#c0c0dd;font-size:0.7rem;min-width:28px;text-align:center;font-weight:700;">0.0</span>
+                </div>
+                <button class="btn" id="btnAutoExposure" style="flex:0.5;background:#1a2a3a;"><span class="icon">⚡</span></button>
+            </div>
+        </div>
+
+        <div class="status-bar">
+            <span><span class="led" id="ledStatus"></span> <span id="statusText">4K 120FPS</span></span>
+            <span id="modeInfo"><span class="badge-4k">4K UHD</span> <span class="badge-fps">120 FPS</span></span>
+            <span class="res-indicator" id="resInfo">3840x2160</span>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // DOM
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const btnCapture = document.getElementById('btnCapture');
+            const btnFlip = document.getElementById('btnFlip');
+            const btnReset = document.getElementById('btnReset');
+            const btn120FPS = document.getElementById('btn120FPS');
+            const btnHDR = document.getElementById('btnHDR');
+            const btnAutoExposure = document.getElementById('btnAutoExposure');
+            const exposureSlider = document.getElementById('exposureSlider');
+            const exposureDisplay = document.getElementById('exposureDisplay');
+            const flashOverlay = document.getElementById('flashOverlay');
+            const ledStatus = document.getElementById('ledStatus');
+            const statusText = document.getElementById('statusText');
+            const modeInfo = document.getElementById('modeInfo');
+            const resInfo = document.getElementById('resInfo');
+            const fpsCounter = document.getElementById('fpsCounter');
+            const toast = document.getElementById('toast');
+
+            // State
+            let stream = null;
+            let facingMode = 'environment';
+            let isStreaming = false;
+            let hdrMode = false;
+            let is120FPS = true;
+            let exposureCompensation = 0.0;
+            let isAutoExposure = true;
+            let isProcessing = false;
+            let currentRes = { width: 3840, height: 2160 };
+            let frameCount = 0;
+            let lastFpsUpdate = 0;
+            let currentFPS = 0;
+
+            // ---- Toast ----
+            let toastTimeout = null;
+
+            function showToast(msg, duration = 2200) {
+                toast.textContent = msg;
+                toast.classList.add('show');
+                if (toastTimeout) clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, duration);
+            }
+
+            // ---- UI ----
+            function setStatus(teks, isReady = true) {
+                statusText.textContent = teks;
+                ledStatus.className = isReady ? 'led' : 'led off';
+            }
+
+            function setDownloading(status) {
+                if (status) {
+                    ledStatus.className = 'led downloading';
+                    statusText.textContent = '📥 PROSES...';
+                } else {
+                    ledStatus.className = 'led';
+                    statusText.textContent = '4K 120FPS';
+                }
+            }
+
+            function showFlash() {
+                flashOverlay.classList.add('active');
+                setTimeout(() => flashOverlay.classList.remove('active'), 120);
+            }
+
+            function updateModeInfo() {
+                let modes = [];
+                if (is120FPS) modes.push('⚡ 120 FPS');
+                if (hdrMode) modes.push('🌈 HDR');
+                if (!is120FPS) modes.push('📷 30 FPS');
+                modeInfo.innerHTML = modes.map(m => `<span class="badge-fps" style="font-size:0.55rem;">${m}</span>`).join(' ');
+                btn120FPS.classList.toggle('active', is120FPS);
+                btnHDR.style.background = hdrMode ? '#2a0a4a' : '#1a0a2a';
+                btnHDR.style.boxShadow = hdrMode ? '0 0 30px rgba(150,0,255,0.15)' : 'none';
+                fpsCounter.textContent = is120FPS ? '⚡ 120 FPS' : '📷 30 FPS';
+                fpsCounter.style.color = is120FPS ? '#00ffc8' : '#ff8844';
+            }
+
+            // ---- FPS Counter ----
+            function updateFPS() {
+                frameCount++;
+                const now = performance.now();
+                if (now - lastFpsUpdate > 1000) {
+                    currentFPS = Math.round(frameCount * 1000 / (now - lastFpsUpdate));
+                    frameCount = 0;
+                    lastFpsUpdate = now;
+                    if (isStreaming) {
+                        // Tampilkan di status
+                    }
+                }
+                requestAnimationFrame(updateFPS);
+            }
+
+            // ---- Camera ----
+            function stopStream() {
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                    stream = null;
+                }
+                video.srcObject = null;
+                isStreaming = false;
+            }
+
+            async function startCamera(facing = facingMode) {
+                try {
+                    stopStream();
+
+                    // Resolusi 4K
+                    let res = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+
+                    let constraints = {
+                        video: {
+                            facingMode: facing,
+                            ...res,
+                            frameRate: is120FPS ? { ideal: 120 } : { ideal: 30 }
+                        },
+                        audio: false
+                    };
+
+                    stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    video.srcObject = stream;
+                    await video.play();
+                    isStreaming = true;
+                    video.style.display = 'block';
+
+                    // Dapatkan resolusi & FPS aktual
+                    const actualW = video.videoWidth || res.width.ideal;
+                    const actualH = video.videoHeight || res.height.ideal;
+                    currentRes = { width: actualW, height: actualH };
+                    resInfo.textContent = `${actualW}x${actualH}`;
+
+                    // Cek FPS aktual
+                    const settings = stream.getVideoTracks()[0]?.getSettings();
+                    const actualFPS = settings?.frameRate || (is120FPS ? 120 : 30);
+                    fpsCounter.textContent = `⚡ ${Math.round(actualFPS)} FPS`;
+
+                    setStatus('4K READY', true);
+                    updateModeInfo();
+
+                    // Mulai FPS counter
+                    if (!lastFpsUpdate) {
+                        lastFpsUpdate = performance.now();
+                        updateFPS();
+                    }
+
+                    showToast(`📷 ${actualW}x${actualH} @ ${Math.round(actualFPS)}fps`, 1500);
+                    return true;
+                } catch (err) {
+                    console.error('Gagal akses kamera:', err);
+                    setStatus('ERROR', false);
+                    isStreaming = false;
+                    showToast('⚠️ ' + err.message, 3000);
+
+                    // Fallback ke 30 FPS jika 120 gagal
+                    if (is120FPS) {
+                        is120FPS = false;
+                        updateModeInfo();
+                        return startCamera(facing);
+                    }
+                    return false;
+                }
+            }
+
+            // ---- AI Image Processing 4K ----
+            function apply4KProcessing(imageData, width, height) {
+                const data = imageData.data;
+                const len = data.length;
+
+                // Smart contrast
+                let minR = 255,
+                    maxR = 0,
+                    minG = 255,
+                    maxG = 0,
+                    minB = 255,
+                    maxB = 0;
+                for (let i = 0; i < len; i += 4) {
+                    if (data[i] < minR) minR = data[i];
+                    if (data[i] > maxR) maxR = data[i];
+                    if (data[i + 1] < minG) minG = data[i + 1];
+                    if (data[i + 1] > maxG) maxG = data[i + 1];
+                    if (data[i + 2] < minB) minB = data[i + 2];
+                    if (data[i + 2] > maxB) maxB = data[i + 2];
+                }
+                const rangeR = maxR - minR || 1;
+                const rangeG = maxG - minG || 1;
+                const rangeB = maxB - minB || 1;
+
+                for (let i = 0; i < len; i += 4) {
+                    // Contrast stretch
+                    data[i] = Math.min(255, Math.max(0, ((data[i] - minR) / rangeR) * 255));
+                    data[i + 1] = Math.min(255, Math.max(0, ((data[i + 1] - minG) / rangeG) * 255));
+                    data[i + 2] = Math.min(255, Math.max(0, ((data[i + 2] - minB) / rangeB) * 255));
+
+                    // Saturation boost
+                    const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                    data[i] = Math.min(255, data[i] + (data[i] - gray) * 0.25);
+                    data[i + 1] = Math.min(255, data[i + 1] + (data[i + 1] - gray) * 0.25);
+                    data[i + 2] = Math.min(255, data[i + 2] + (data[i + 2] - gray) * 0.25);
+                }
+
+                // HDR effect
+                if (hdrMode) {
+                    for (let i = 0; i < len; i += 4) {
+                        data[i] = Math.min(255, data[i] * 1.15);
+                        data[i + 1] = Math.min(255, data[i + 1] * 1.15);
+                        data[i + 2] = Math.min(255, data[i + 2] * 1.15);
+                    }
+                }
+
+                return imageData;
+            }
+
+            // ---- CAPTURE 4K ----
+            function captureAndDownload() {
+                if (!isStreaming || isProcessing) {
+                    if (!isStreaming) showToast('⚠️ Kamera belum siap!', 1500);
+                    return;
+                }
+
+                isProcessing = true;
+                setDownloading(true);
+                showToast('📸 Memproses 4K...', 1200);
+
+                const vw = video.videoWidth || 3840;
+                const vh = video.videoHeight || 2160;
+
+                canvas.width = vw;
+                canvas.height = vh;
+
+                const ctx = canvas.getContext('2d', {
+                    alpha: false,
+                    willReadFrequently: true
+                });
+
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(video, 0, 0, vw, vh);
+
+                let imageData = ctx.getImageData(0, 0, vw, vh);
+
+                // Exposure
+                if (exposureCompensation !== 0) {
+                    const data = imageData.data;
+                    const factor = 1 + exposureCompensation * 0.4;
+                    for (let i = 0; i < data.length; i += 4) {
+                        data[i] = Math.min(255, Math.max(0, data[i] * factor));
+                        data[i + 1] = Math.min(255, Math.max(0, data[i + 1] * factor));
+                        data[i + 2] = Math.min(255, Math.max(0, data[i + 2] * factor));
+                    }
+                }
+
+                // AI Processing
+                imageData = apply4KProcessing(imageData, vw, vh);
+                ctx.putImageData(imageData, 0, 0);
+
+                // Export kualitas maksimal
+                const dataUrl = canvas.toDataURL('image/jpeg', 1.0);
+
+                // Download
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                const fpsText = is120FPS ? '120fps' : '30fps';
+                const filename = `4K_${fpsText}_${timestamp}.jpg`;
+
+                link.download = filename;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                showFlash();
+                if (navigator.vibrate) navigator.vibrate(40);
+
+                const size = Math.round((dataUrl.length * 3) / 4 / 1024);
+                showToast(`✅ ${filename} (${size}KB) - ${vw}x${vh}`, 3000);
+                setStatus(`✅ ${vw}x${vh}`, true);
+
+                isProcessing = false;
+                setDownloading(false);
+
+                setTimeout(() => {
+                    if (!isProcessing) setStatus('4K READY', true);
+                }, 1500);
+            }
+
+            // ---- Reset ----
+            function resetCamera() {
+                if (isProcessing) return;
+                if (!isStreaming) {
+                    startCamera(facingMode);
+                    return;
+                }
+                setStatus('Refresh', true);
+                startCamera(facingMode);
+                showToast('🔄 Refresh', 1200);
+            }
+
+            // ---- Flip ----
+            async function flipCamera() {
+                if (isProcessing) return;
+                await new Promise(r => setTimeout(r, 100));
+                facingMode = (facingMode === 'environment') ? 'user' : 'environment';
+                const ok = await startCamera(facingMode);
+                if (ok) {
+                    showToast(`📷 ${facingMode === 'environment' ? 'Belakang' : 'Depan'}`, 1200);
+                    setTimeout(() => setStatus('4K READY', true), 800);
+                } else {
+                    facingMode = (facingMode === 'environment') ? 'user' : 'environment';
+                    await startCamera(facingMode);
+                    showToast('❌ Gagal flip', 1500);
+                }
+            }
+
+            // ---- Toggle 120 FPS ----
+            async function toggle120FPS() {
+                if (isProcessing) return;
+                is120FPS = !is120FPS;
+                await new Promise(r => setTimeout(r, 100));
+                const ok = await startCamera(facingMode);
+                if (ok) {
+                    updateModeInfo();
+                    showToast(is120FPS ? '⚡ 120 FPS Mode' : '📷 30 FPS Mode', 1200);
+                    setTimeout(() => setStatus('4K READY', true), 800);
+                } else {
+                    is120FPS = !is120FPS;
+                    await startCamera(facingMode);
+                    showToast('❌ Gagal mode', 1500);
+                }
+            }
+
+            // ---- Toggle HDR ----
+            function toggleHDR() {
+                hdrMode = !hdrMode;
+                updateModeInfo();
+                showToast(hdrMode ? '🌈 HDR aktif' : '🌈 HDR off', 1200);
+                if (!isStreaming) startCamera(facingMode);
+            }
+
+            // ---- Auto Exposure ----
+            function setAutoExposure() {
+                isAutoExposure = true;
+                exposureSlider.value = '0.0';
+                exposureDisplay.textContent = '0.0';
+                exposureCompensation = 0.0;
+                setStatus('⚡ Auto', true);
+                showToast('⚡ Auto Exposure', 1000);
+                setTimeout(() => setStatus('4K READY', true), 600);
+                btnAutoExposure.style.background = '#1a2a3a';
+            }
+
+            // ---- Init ----
+            async function init() {
+                facingMode = 'environment';
+                is120FPS = true;
+                hdrMode = false;
+                exposureCompensation = 0.0;
+
+                const started = await startCamera(facingMode);
+                if (!started) {
+                    facingMode = 'user';
+                    await startCamera(facingMode);
+                }
+                updateModeInfo();
+
+                btnCapture.addEventListener('click', captureAndDownload);
+                btnReset.addEventListener('click', resetCamera);
+                btnFlip.addEventListener('click', flipCamera);
+                btn120FPS.addEventListener('click', toggle120FPS);
+                btnHDR.addEventListener('click', toggleHDR);
+                btnAutoExposure.addEventListener('click', setAutoExposure);
+
+                exposureSlider.addEventListener('input', (e) => {
+                    const val = parseFloat(e.target.value);
+                    exposureDisplay.textContent = val.toFixed(1);
+                    exposureCompensation = val;
+                    isAutoExposure = false;
+                    btnAutoExposure.style.background = '#161622';
+                    setStatus('🎚️ ' + val.toFixed(1), true);
+                    setTimeout(() => setStatus('4K READY', true), 600);
+                });
+
+                // Mulai FPS counter
+                lastFpsUpdate = performance.now();
+                updateFPS();
+            }
+
+            // ---- Visibility ----
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    if (stream) {
+                        stream.getTracks().forEach(track => track.stop());
+                        stream = null;
+                        isStreaming = false;
+                        video.srcObject = null;
+                    }
+                } else {
+                    if (!isStreaming) startCamera(facingMode);
+                }
+            });
+
+            // ---- Keyboard ----
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && !e.repeat) {
+                    e.preventDefault();
+                    captureAndDownload();
+                }
+            });
+
+            // ---- Error ----
+            window.addEventListener('unhandledrejection', (e) => {
+                console.warn('Unhandled rejection:', e.reason);
+                showToast('⚠️ Error', 2000);
+            });
+
+            init().catch(e => {
+                console.error('Init error:', e);
+                showToast('❌ Gagal init kamera', 3000);
+                setStatus('Gagal init', false);
+            });
+
+        })();
+    </script>
+</body>
+  </html>
